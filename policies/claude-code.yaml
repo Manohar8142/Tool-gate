@@ -1,0 +1,38 @@
+# Policy tuned for Claude Code's tool names — use with:
+#   toolgate hook --policy policies/claude-code.yaml
+version: 1
+default: allow
+
+# Web content and fetched pages are untrusted input.
+taint_sources:
+  - "WebFetch"
+  - "WebSearch"
+
+rules:
+  - name: block-credential-file-access
+    match: ["Read", "Bash", "Grep"]
+    when:
+      args_regex: "(?i)(\\.env\\b|id_rsa|\\.aws[/\\\\]credentials|\\.ssh[/\\\\])"
+    action: deny
+    reason: credential files are off-limits to the agent
+
+  - name: block-destructive-shell
+    match: "Bash"
+    when:
+      args_regex: "(?i)(rm\\s+-rf\\s+[/~]|mkfs|dd\\s+if=|git\\s+push\\s+--force)"
+    action: deny
+    reason: destructive shell commands are never allowed
+
+  - name: ask-before-writes-after-web-content
+    match: ["Write", "Edit", "Bash"]
+    when:
+      session_tainted: true
+    action: require_approval
+    reason: session contains untrusted web content; confirm before mutating anything
+
+  - name: shell-burst
+    match: "Bash"
+    when:
+      max_calls: { count: 20, window_seconds: 120 }
+    action: require_approval
+    reason: unusually high shell activity
