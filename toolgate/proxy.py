@@ -20,6 +20,7 @@ import threading
 from toolgate.audit import AuditLog
 from toolgate.engine import Engine
 from toolgate.models import ToolCall
+from toolgate.notify import WebhookNotifier
 from toolgate.session import Session
 
 
@@ -30,11 +31,13 @@ class MCPProxy:
         server_cmd: list[str],
         session: Session | None = None,
         audit: AuditLog | None = None,
+        notifier: WebhookNotifier | None = None,
     ):
         self.engine = engine
         self.server_cmd = server_cmd
         self.session = session or Session("mcp-proxy")
         self.audit = audit
+        self.notifier = notifier
         self._stdout_lock = threading.Lock()
 
     def process_client_message(self, line: str) -> tuple[str | None, str | None]:
@@ -60,6 +63,8 @@ class MCPProxy:
         decision = self.engine.check(call, self.session)
         if self.audit:
             self.audit.write(call, decision, self.session)
+        if self.notifier and not decision.allowed:
+            self.notifier.notify(call, decision, self.session)
 
         if decision.allowed:
             self.engine.record(call, self.session)

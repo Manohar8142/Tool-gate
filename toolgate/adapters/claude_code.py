@@ -39,7 +39,12 @@ def save_session(state_dir: Path, session: Session) -> None:
     path.write_text(json.dumps(session.to_dict()), encoding="utf-8")
 
 
-def handle_hook(payload: dict, policy_path: str | Path, state_dir: str | Path) -> dict:
+def handle_hook(
+    payload: dict,
+    policy_path: str | Path,
+    state_dir: str | Path,
+    notify_url: str | None = None,
+) -> dict:
     """Process one PreToolUse payload; returns the hook response JSON."""
     state_dir = Path(state_dir)
     engine = Engine(Policy.from_yaml(policy_path))
@@ -60,6 +65,11 @@ def handle_hook(payload: dict, policy_path: str | Path, state_dir: str | Path) -
     if decision.action != DENY:
         engine.record(call, session)
         save_session(state_dir, session)
+
+    if notify_url and decision.action != ALLOW:
+        from toolgate.notify import WebhookNotifier
+
+        WebhookNotifier(notify_url).notify(call, decision, session)
 
     return {
         "hookSpecificOutput": {

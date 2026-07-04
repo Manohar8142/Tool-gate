@@ -33,19 +33,23 @@ def cmd_hook(args: argparse.Namespace) -> int:
     from toolgate.adapters.claude_code import handle_hook
 
     payload = json.load(sys.stdin)
-    response = handle_hook(payload, args.policy, args.state_dir)
+    response = handle_hook(payload, args.policy, args.state_dir, notify_url=args.notify_url)
     print(json.dumps(response))
     return 0
 
 
 def cmd_proxy(args: argparse.Namespace, server_cmd: list[str]) -> int:
+    from toolgate.notify import WebhookNotifier
     from toolgate.proxy import MCPProxy
 
     if not server_cmd:
         print("proxy: missing server command after '--'", file=sys.stderr)
         return 2
     audit = AuditLog(args.audit) if args.audit else None
-    proxy = MCPProxy(Engine(Policy.from_yaml(args.policy)), server_cmd, audit=audit)
+    notifier = WebhookNotifier(args.notify_url) if args.notify_url else None
+    proxy = MCPProxy(
+        Engine(Policy.from_yaml(args.policy)), server_cmd, audit=audit, notifier=notifier
+    )
     return proxy.run()
 
 
@@ -70,10 +74,12 @@ def main(argv: list[str] | None = None) -> int:
     p_hook = sub.add_parser("hook", help="Claude Code PreToolUse hook (JSON on stdin)")
     p_hook.add_argument("--policy", required=True)
     p_hook.add_argument("--state-dir", default=str(DEFAULT_STATE_DIR))
+    p_hook.add_argument("--notify-url", help="webhook URL notified on deny/ask decisions")
 
     p_proxy = sub.add_parser("proxy", help="MCP stdio proxy: toolgate proxy --policy p.yaml -- <server cmd>")
     p_proxy.add_argument("--policy", required=True)
     p_proxy.add_argument("--audit", help="path to JSONL audit log")
+    p_proxy.add_argument("--notify-url", help="webhook URL notified on blocked calls")
 
     args = parser.parse_args(argv)
     if args.command == "check":

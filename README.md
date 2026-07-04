@@ -1,5 +1,7 @@
 # toolgate
 
+[![CI](https://github.com/Manohar8142/Tool-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/Manohar8142/Tool-gate/actions/workflows/ci.yml)
+
 **Runtime per-action authorization for AI agent tool calls.**
 
 Agents today authenticate (layer 1) and get API-scoped permissions (layer 2). What's missing —
@@ -24,11 +26,16 @@ Static tool-level RBAC ("this agent may use `db.query`") can't see:
   outbound actions (email, HTTP POST, file writes) are how prompt injection exfiltrates data.
   toolgate tracks taint per-session and locks the sinks.
 
-## Install
+## Install & see it work in 30 seconds
 
 ```powershell
+git clone https://github.com/Manohar8142/Tool-gate.git
+cd Tool-gate
 pip install -e .[dev]
-pytest        # 18 tests
+pytest                          # 21 tests
+
+python examples/demo_agent.py   # watch a prompt-injected agent get contained
+python examples/demo_proxy.py   # same attack, blocked at the MCP proxy layer
 ```
 
 ## Three ways to use it
@@ -115,7 +122,9 @@ Full schema: [docs/policy-reference.md](docs/policy-reference.md).
 - [x] Claude Code `PreToolUse` hook adapter with persistent sessions
 - [x] MCP stdio proxy for any client/server pair
 - [x] CLI: `toolgate check | hook | proxy`
-- [ ] Interactive approval flow (Slack webhook) for `require_approval` in the proxy
+- [x] Webhook notifications (`--notify-url`, Slack-compatible) on blocked calls
+- [x] CI: pytest on Python 3.11–3.13 for every push
+- [ ] Interactive approval flow (approve/reject from Slack) for `require_approval` in the proxy
 - [ ] LangChain / OpenAI Agents SDK callbacks
 - [ ] Tool-description pinning (rug-pull detection)
 - [ ] Policy test harness: replay recorded traces against a policy before deploying it
